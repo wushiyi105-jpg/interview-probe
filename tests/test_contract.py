@@ -6,11 +6,10 @@ from pathlib import Path
 from typing import Any
 
 from fastapi.testclient import TestClient
-from typer.testing import CliRunner
-
 from mianshizhuiwen.domain.engine import CaseValidationError, build_draft, canonical_digest
 from mianshizhuiwen.iface.cli import app
 from mianshizhuiwen.iface.web import app as web_app
+from typer.testing import CliRunner
 
 ROOT = Path(__file__).resolve().parents[1]
 SAMPLE_PATH = ROOT / "examples" / "mianshizhuiwen-case.json"
