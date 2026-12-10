@@ -20,8 +20,8 @@ The model performs semantic judgement, evidence selection, attribution, routing,
 python -m venv .venv
 . .venv/bin/activate
 pip install -e ".[dev]"
-python -m mianshizhuiwen intake --input examples/mianshizhuiwen-case.json --out draft.json
-uvicorn mianshizhuiwen.iface.web:app --reload
+python -m interview_probe intake --input examples/interview-probe-case.json --out draft.json
+uvicorn interview_probe.iface.web:app --reload
 ```
 
 ## Author

@@ -1,4 +1,4 @@
-"""Typer command line for mianshizhuiwen."""
+"""Typer command line for interview_probe."""
 from __future__ import annotations
 
 import json
@@ -8,8 +8,8 @@ from typing import Annotated
 import typer
 from rich.console import Console
 
-from mianshizhuiwen import __version__
-from mianshizhuiwen.domain.engine import CaseValidationError, build_draft, load_case
+from interview_probe import __version__
+from interview_probe.domain.engine import CaseValidationError, build_draft, load_case
 
 app = typer.Typer(help="面试出题：出题+追问，非打分")
 console = Console()
@@ -36,8 +36,8 @@ def intake(
 @app.command()
 def doctor() -> None:
     """Report package and sample availability."""
-    sample = Path(__file__).resolve().parents[2] / "examples" / "mianshizhuiwen-case.json"
-    console.print(f"package=mianshizhuiwen version={__version__}")
+    sample = Path(__file__).resolve().parents[2] / "examples" / "interview-probe-case.json"
+    console.print(f"package=interview_probe version={__version__}")
     console.print(f"sample={'ok' if sample.exists() else 'missing'} path={sample}")
     if not sample.exists():
         raise typer.Exit(1)

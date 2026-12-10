@@ -1,6 +1,6 @@
 # AGENTS.md
 
-本仓属于 `next40-20261210`，任务 ID `next40-23-mianshizhuiwen-20261210`。
+本仓属于 `next40-20261210`，任务 ID `next40-23-interview-probe-20261210`。
 
 ## 必读
 
@@ -10,8 +10,8 @@
 
 ## 工程入口
 
-- CLI：`python -m mianshizhuiwen intake --input examples/mianshizhuiwen-case.json`
-- Web：`uvicorn mianshizhuiwen.iface.web:app`
+- CLI：`python -m interview_probe intake --input examples/interview-probe-case.json`
+- Web：`uvicorn interview_probe.iface.web:app`
 - 测试：`pytest -q`
 - 静态检查：`ruff check .`
 

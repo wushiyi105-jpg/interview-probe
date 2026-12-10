@@ -3,7 +3,7 @@ requires = ["hatchling>=1.25"]
 build-backend = "hatchling.build"
 
 [project]
-name = "mianshizhuiwen"
+name = "interview_probe"
 version = "0.1.0"
 description = "面试出题：出题+追问，非打分"
 readme = "README.md"
@@ -26,10 +26,10 @@ dev = [
 ]
 
 [project.scripts]
-mianshizhuiwen = "mianshizhuiwen.iface.cli:app"
+interview_probe = "interview_probe.iface.cli:app"
 
 [tool.hatch.build.targets.wheel]
-packages = ["mianshizhuiwen"]
+packages = ["interview_probe"]
 
 [tool.ruff]
 line-length = 100
@@ -39,4 +39,4 @@ target-version = "py310"
 select = ["E", "F", "I", "UP", "B"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["mianshizhuiwen"]
+known-first-party = ["interview_probe"]
