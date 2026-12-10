@@ -4,7 +4,9 @@
 
 ## 当前阶段
 
-阶段 A：原创骨架已建立。运行时模型核心路径尚未实现，正式结果不得由规则假装完成。当前 CLI/Web 只提供输入校验、硬事实摘要与 `model_pending` 草稿壳，后续阶段 B 才补齐真实模型调用、确认保存和导出。
+阶段 B：运行时模型已接入核心任务。程序先做确定性判定（STAR 四维覆盖、岗位要求关键词覆盖、经历厚度与新鲜度、个人贡献强度），
+生成**必答追问目标清单**（每条目标带经历编号、维度、层级、原因）；模型只负责把每个目标写成具体问题、说明追问目的与要听的信号，
+经七族 20 项门禁后落库、可修订、可确认。
 
 ## 核心模型任务
 
@@ -12,11 +14,20 @@
 
 正式产物：经历驱动面试追问题单
 
-模型负责语义判断、证据选择、归因、分办或生成内容；金额、比率、阈值、资格等硬条件由程序先算，模型不得改写。无模型、超时、非法输出或未知引用时保留输入和失败状态，不伪造成功。
+模型负责语义判断与提问组织；金额、比例、覆盖数、层级、目标集合等硬条件由程序先算，模型不得增删目标或改写层级。
+无模型、超时、非法输出或门禁不通过时显式失败（`model_unavailable` / `model_timeout` / `model_output_invalid` / `gate_failed`），不伪造成功。
 
 ## 硬事实与来源
 
-岗位能力模型+STAR 规则 生成题单。样例为合成数据，只用于契约测试，不代表实时数据库；正式使用须标注地区、生效日期、版本和来源。
+岗位能力模型 + STAR 规则生成题单：
+
+- STAR 四维标记扫描，判定每条经历缺哪一维；
+- 岗位要求关键词覆盖，输出覆盖数与未覆盖项；
+- 经历厚度（STAR 覆盖数）、量化结果、个人贡献归属（强/弱/中性）、距今天数；
+- 由上述结果派生追问目标与层级（SITUATION=1、TASK/ACTION=2、JUDGEMENT=3、RESULT=4、REQUIREMENT=1）；
+- 问题码：`B-OWNERSHIP`、`B-THIN`（阻断）与 `R-UNQUANTIFIED`、`R-STALE`、`R-REQ`（提醒）。
+
+样例为合成数据，只用于自检与证据，不代表真实候选人。
 
 ## 快速开始
 
@@ -24,37 +35,17 @@
 python -m venv .venv
 . .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -e ".[dev]"
+
 python -m interview_probe intake --input examples/interview-probe-case.json --out draft.json
+export LLM_BASE_URL=... LLM_MODEL=... LLM_API_KEY=...   # 运行时模型配置
+python -m interview_probe run --input examples/interview-probe-case.json --sheet sheet.md
 uvicorn interview_probe.iface.web:app --reload
 ```
 
-- CLI 独立读取 JSON 输入，写出 `model_pending` 草稿，并对缺失字段返回退出码 2。
-- Web 提供 `GET /`、`POST /intake` 与 `GET /healthz`，返回同一领域草稿结构。
-- `python -m interview_probe doctor` 检查包版本和样例可读性。
+CLI：`intake` / `run` / `show` / `export` / `revise` / `confirm` / `history` / `doctor`。
+Web：`POST /reports` 生成、`GET /reports/{id}/page` 查看、`POST /reports/{id}/edits` 修订、`POST /reports/{id}/confirm` 确认。
 
-## 输入样例
+## 边界
 
-`examples/interview-probe-case.json` 为合成契约样例，结构包含 `case_id`、`title`、`context`、`facts`、`sources`。请勿把它当作真实业务记录。
-
-## 目录
-
-```text
-interview_probe/
-  domain/       输入校验与草稿壳
-  iface/        Typer CLI / FastAPI Web
-  templates/    Web 首页
-examples/       合成输入
-docs/           商用标准、AI 能力边界、构建状态
-tests/          契约测试
-```
-
-## 开发边界
-
-- Python 3.10+；依赖用途与运行/开发区分见 `pyproject.toml`。
-- 不在仓库内提交真实 Key；`.env.example` 仅列变量名。
-- 阶段 B 起用合成 OpenAI 兼容 HTTP 端点跑通真实模型路径，真实模型效果另行记录。
-- 商用标准全文见 `docs/PRODUCT_STANDARD.md`，能力边界见 `docs/AI_CAPABILITIES.md`。
-
-## 作者
-
-罗之之 · GitHub @wushiyi105-jpg · 15071889700
+- 只出题与追问，不评分、不给录用建议、不预测通过率。
+- 不使用真实 Key；CI 只跑合成 HTTP 服务。

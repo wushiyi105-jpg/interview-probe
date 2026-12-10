@@ -1,35 +1,87 @@
 {
   "case_id": "interview-probe-synthetic-001",
-  "title": "面试出题",
-  "context": "合成输入，仅用于建仓与契约测试；正式任务须替换为真实授权数据并标注来源版本。",
+  "title": "供应链数据分析师 · 面试追问题单",
+  "context": "合成样例，仅用于批次自检与证据生成；候选人、岗位与经历均为虚构，不代表真实记录。",
   "facts": {
+    "as_of": "2026-12-11",
     "synthetic": true,
-    "scenario": "合成样例：面试出题；仅用于建仓与契约测试，不代表真实业务记录",
-    "candidate": {
-      "id": "SYN-CAND-001",
-      "years": 2
-    },
     "job": {
-      "title": "示例岗位",
+      "title": "高级数据分析师（供应链方向）",
+      "level": "P6",
+      "min_years": 3,
       "requirements": [
-        "合成要求"
+        {
+          "req_id": "R1",
+          "text": "指标体系搭建",
+          "keywords": ["指标体系", "指标"]
+        },
+        {
+          "req_id": "R2",
+          "text": "SQL 与数据建模",
+          "keywords": ["SQL", "数据模型", "建模"]
+        },
+        {
+          "req_id": "R3",
+          "text": "跨部门推动",
+          "keywords": ["推动", "协同", "跨部门"]
+        },
+        {
+          "req_id": "R4",
+          "text": "库存周转优化",
+          "keywords": ["库存周转", "库存", "周转"]
+        },
+        {
+          "req_id": "R5",
+          "text": "数据可视化",
+          "keywords": ["可视化", "Tableau", "Looker"]
+        }
       ]
+    },
+    "candidate": {
+      "candidate_id": "CAND-2041",
+      "years": 4,
+      "current_role": "供应链数据分析师"
     },
     "evidence": [
       {
+        "evidence_id": "E01",
         "kind": "项目",
-        "text": "合成经历证据"
+        "title": "库存看板重构",
+        "duration_months": 6,
+        "as_of": "2025-06-30",
+        "text": "2024 年接手供应链库存看板，当时补货判断靠人工表格，我主导重建指标体系并落地 SQL 数据模型，看板覆盖 12 个仓，库存周转天数从 45 天降到 32 天。"
+      },
+      {
+        "evidence_id": "E02",
+        "kind": "项目",
+        "title": "补货预测",
+        "duration_months": 4,
+        "as_of": "2026-08-31",
+        "text": "参与补货预测项目，配合算法同学整理特征，模型上线后预测准确率提升明显。"
+      },
+      {
+        "evidence_id": "E03",
+        "kind": "实习",
+        "title": "经营周报",
+        "duration_months": 4,
+        "as_of": "2026-09-15",
+        "text": "独立整理每周经营数据，输出周报给业务团队。"
+      },
+      {
+        "evidence_id": "E04",
+        "kind": "工作",
+        "title": "库存周转专项",
+        "duration_months": 9,
+        "as_of": "2024-03-31",
+        "text": "在区域仓推动库存周转专项，联合采购与仓储把呆滞库存占比从 8% 降到 3%，过程中放弃了两个高成本方案。"
       }
     ]
   },
   "sources": [
     {
       "name": "面试出题合成样例",
-      "version": "2026-12-10",
-      "note": "synthetic fixture"
+      "version": "2026-12-11",
+      "note": "synthetic fixture，能力模型与 STAR 规则均为本仓定义"
     }
-  ],
-  "user_preferences": [
-    "待阶段 B 由用户输入补充"
   ]
 }

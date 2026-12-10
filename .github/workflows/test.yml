@@ -14,9 +14,14 @@ jobs:
       fail-fast: false
       matrix:
         python-version: ["3.10", "3.12"]
+    env:
+      INTERVIEW_PROBE_SYNTHETIC_EVIDENCE: evidence/synthetic-http-evidence.json
+      INTERVIEW_PROBE_DB: build/interview-probe.sqlite3
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Python
+        uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
       - name: Install
@@ -25,8 +30,75 @@ jobs:
           pip install -e ".[dev]"
       - name: Lint
         run: ruff check .
-      - name: Test
+      - name: Compile
+        run: python -m compileall -q interview_probe
+      - name: Tests
         run: pytest -q --junitxml=junit.xml
+      - name: Verify synthetic evidence
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          path = Path("evidence/synthetic-http-evidence.json")
+          data = json.loads(path.read_text(encoding="utf-8"))
+          assert data["synthetic"] is True
+          assert data["model_run_status"] == "model_validated"
+          assert data["http_requests"] == 1
+          assert data["gate_passed"] is True
+          assert data["gate_checks"] == 20
+          assert data["gate_failed"] == []
+          counts = data["counts"]
+          assert counts["evidences"] == 4
+          assert counts["requirements"] == 5
+          assert counts["covered_requirements"] == 4
+          assert counts["uncovered_requirements"] == 1
+          assert counts["targets"] == 10
+          assert counts["problems"] == 4
+          assert counts["blocking"] == 2
+          assert counts["reminders"] == 2
+          coverage = data["coverage"]
+          assert coverage["ratio"] == 0.8
+          assert coverage["uncovered"] == ["R5"]
+          assert data["stance"]["label"] == "需重点追问"
+          assert [item["code"] for item in data["problems"]] == [
+              "B-OWNERSHIP",
+              "B-THIN",
+              "R-STALE",
+              "R-REQ",
+          ]
+          assert [item["severity"] for item in data["problems"]] == [
+              "阻断",
+              "阻断",
+              "提醒",
+              "提醒",
+          ]
+          assert data["evidence_ids"] == ["E01", "E02", "E03", "E04"]
+          assert [item["target_id"] for item in data["targets"]] == [
+              "E01:JUDGEMENT",
+              "E02:SITUATION",
+              "E02:TASK",
+              "E02:ACTION",
+              "E03:SITUATION",
+              "E03:TASK",
+              "E03:RESULT",
+              "E04:SITUATION",
+              "E04:JUDGEMENT",
+              "R5",
+          ]
+          levels = {item["target_id"]: item["level"] for item in data["targets"]}
+          assert levels["E01:JUDGEMENT"] == 3
+          assert levels["E03:RESULT"] == 4
+          assert levels["R5"] == 1
+          assert data["questions"] == 10
+          assert 150 <= data["summary_length"] <= 450
+          assert data["review_id"].startswith("IP-")
+          digests = data["digests"]
+          assert len(digests["input_sha256"]) == 64
+          assert len(digests["facts_sha256"]) == 64
+          assert len(digests["final_sha256"]) == 64
+          assert data["sheet_bytes"] > 3000
+          print("evidence ok", digests["final_sha256"])
+          PY
       - name: Upload JUnit
         if: always()
         uses: actions/upload-artifact@v4
@@ -34,3 +106,15 @@ jobs:
           name: junit-${{ matrix.python-version }}
           path: junit.xml
           if-no-files-found: warn
+      - name: Upload synthetic evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-evidence-${{ matrix.python-version }}
+          path: evidence/synthetic-http-evidence.json
+          if-no-files-found: warn
+      - name: Doctor
+        run: python -m interview_probe doctor
+      - name: Summary
+        if: always()
+        run: echo "interview-probe matrix ${{ matrix.python-version }} finished"
