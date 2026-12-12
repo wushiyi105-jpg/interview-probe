@@ -201,8 +201,8 @@ def test_detail_and_confirm_routes(model_state, model_server, tmp_path, monkeypa
     model_state.enqueue(
         {
             "action": "tool",
-            "tool": "target_detail",
-            "args": {"target_id": "T01"},
+            "tool": "gap_detail",
+            "args": {},
             "reason": "看目标",
         }
     )
