@@ -32,21 +32,21 @@
   <section class="card">
     <span class="tag">阶段 B · 模型核心任务已接入 · {{ gate_checks }} 项门禁</span>
     <h1>面试出题</h1>
-    <p>{{ difference }}：STAR 覆盖、岗位要求覆盖与必答追问目标由程序判定，模型只把目标写成问题并说明要听的信号。</p>
+    <p>{{ difference }}：城市系数、加权层级与涨幅差由程序硬算，模型只解释经历可比性、说明排除原因并组织定位叙述。</p>
     <div class="kpis">
-      <div class="kpi"><b>{{ summary.sheets }}</b><span>题单数</span></div>
+      <div class="kpi"><b>{{ summary.statements }}</b><span>追问题单数</span></div>
       <div class="kpi"><b>{{ summary.confirmed }}</b><span>已确认</span></div>
-      <div class="kpi"><b>{{ summary.avg_targets }}</b><span>平均追问数</span></div>
+      <div class="kpi"><b>{{ summary.avg_p50 }}</b><span>平均 P50（万元）</span></div>
       <div class="kpi"><b>{{ gate_checks }}</b><span>门禁项</span></div>
     </div>
   </section>
 
   <section class="card">
-    <h2>题单记录</h2>
+    <h2>追问题单记录</h2>
     {% if records %}
     <table>
       <thead>
-        <tr><th>题单编号</th><th>版本</th><th>状态</th><th>追问数</th><th>阻断</th><th>更新时间</th></tr>
+        <tr><th>说明编号</th><th>版本</th><th>状态</th><th>经历数</th><th>P50</th><th>更新时间</th></tr>
       </thead>
       <tbody>
       {% for record in records %}
@@ -54,24 +54,24 @@
           <td><a href="/reports/{{ record.review_id }}/page"><code>{{ record.review_id }}</code></a></td>
           <td>v{{ record.version }}</td>
           <td>{{ record.status }}</td>
-          <td>{{ record.target_count }}</td>
-          <td>{{ record.blocking }}</td>
+          <td>{{ record.sample_count }}</td>
+          <td>{{ record.p50 }}</td>
           <td class="muted">{{ record.updated_at }}</td>
         </tr>
       {% endfor %}
       </tbody>
     </table>
     {% else %}
-    <p class="muted">暂无题单。先 <code>POST /intake</code> 校验输入，再 <code>POST /reports</code> 生成题单。</p>
+    <p class="muted">暂无追问题单。先 <code>POST /intake</code> 校验输入，再 <code>POST /reports</code> 生成说明。</p>
     {% endif %}
   </section>
 
   <section class="card">
     <h2>流水线与接口</h2>
     <ol class="steps">
-      <li><code>POST /intake</code>：校验岗位能力要求、候选人经历与来源，返回 <code>model_pending</code> 草稿与硬事实摘要。</li>
-      <li><code>POST /reports</code>：程序扫描 STAR 覆盖、核算岗位要求覆盖并给出必答追问目标，调用运行时模型，经 {{ gate_checks }} 项门禁后落库。</li>
-      <li><code>GET /reports/{id}/page</code>：查看 STAR 诊断、追问目标、题单、缺口与风险。</li>
+      <li><code>POST /intake</code>：校验岗位职责、城市系数表、追问经历与来源，返回 <code>model_pending</code> 草稿。</li>
+      <li><code>POST /reports</code>：程序按城市系数折算、分三判定算加权层级并给出定位，调用运行时模型，经 {{ gate_checks }} 项门禁后落库。</li>
+      <li><code>GET /reports/{id}/page</code>：查看经历可比性、排除原因、定位与风险提示。</li>
       <li><code>POST /reports/{id}/edits</code> 修订生成新版本；<code>POST /reports/{id}/confirm</code> 复核摘要后确认。</li>
     </ol>
     <p>CLI：<code>python -m interview_probe run -i examples/interview-probe-case.json</code>；产物为「{{ artifact }}」。</p>

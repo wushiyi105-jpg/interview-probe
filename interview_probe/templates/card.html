@@ -3,61 +3,68 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{{ title }} · {{ record.review_id }} · 面试出题</title>
+  <title>追问题单详情 · {{ digests.review_id }} · 面试出题</title>
   <style>
     body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
            background: #f5f7fb; color: #172033; }
-    main { max-width: 1120px; margin: 0 auto; padding: 36px 20px 72px; }
+    main { max-width: 1040px; margin: 0 auto; padding: 40px 20px 64px; }
     .card { background: #fff; border: 1px solid #dbe2ef; border-radius: 18px;
-            padding: 24px; box-shadow: 0 12px 32px rgba(24, 39, 75, .06); margin-bottom: 20px; }
-    h1 { margin: 12px 0 6px; font-size: 26px; }
-    h2 { margin: 0 0 12px; font-size: 18px; }
-    h3 { margin: 18px 0 8px; font-size: 15px; color: #33415c; }
+            padding: 26px; box-shadow: 0 12px 32px rgba(24, 39, 75, .06); margin-bottom: 20px; }
+    h1 { margin: 8px 0 6px; font-size: 28px; }
+    h2 { margin: 0 0 12px; font-size: 19px; }
+    h3 { margin: 18px 0 8px; font-size: 16px; }
     p { line-height: 1.7; color: #46536a; margin: 6px 0; }
     code { background: #f2f4f8; padding: 2px 6px; border-radius: 6px; font-size: 13px; }
     .tag { display: inline-block; background: #eef4ff; color: #2456b6; border-radius: 999px;
            padding: 6px 12px; font-size: 13px; }
-    .kpis { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-top: 18px; }
-    .kpi { background: #f8faff; border: 1px solid #e3eaf8; border-radius: 14px; padding: 12px; }
-    .kpi b { display: block; font-size: 22px; color: #1b3f8f; }
-    .kpi span { font-size: 12px; color: #6a778f; }
-    table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    th, td { text-align: left; padding: 8px; border-bottom: 1px solid #e8edf5; vertical-align: top; }
+    .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 18px; }
+    .kpi { background: #f8faff; border: 1px solid #e3eaf8; border-radius: 14px; padding: 14px; }
+    .kpi b { display: block; font-size: 24px; color: #1b3f8f; }
+    .kpi span { font-size: 13px; color: #6a778f; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid #e8edf5; vertical-align: top; }
     th { color: #6a778f; font-weight: 600; }
-    .ok { color: #1a7f4b; }
-    .bad { color: #b3261e; }
+    .ok { color: #1a7f47; }
+    .bad { color: #b42318; }
     .muted { color: #8b97ab; }
-    pre { background: #f7f9fc; border: 1px solid #e3eaf8; border-radius: 12px;
-          padding: 16px; overflow: auto; font-size: 12.5px; line-height: 1.6; }
+    pre { background: #0f172a; color: #e2e8f0; padding: 18px; border-radius: 12px;
+          overflow: auto; font-size: 13px; line-height: 1.6; }
   </style>
 </head>
 <body>
 <main>
   <section class="card">
-    <span class="tag">经历驱动面试追问题单 · {{ record.status }}</span>
-    <h1>{{ title }} · {{ record.review_id }}</h1>
-    <p>{{ output.summary }}</p>
+    <span class="tag">经历驱动面试追问题单 · {{ record.status }} · v{{ record.version }}</span>
+    <h1>追问题单详情 · {{ digests.review_id }} · 面试出题</h1>
+    <p>目标岗位 {{ facts.target.title }}（{{ facts.target.position_id }}）·
+      {{ facts.target.job_family }} · {{ facts.target.level }} · {{ facts.target.city }}，
+      评估日期 {{ facts.as_of }}。</p>
     <div class="kpis">
-      <div class="kpi"><b>{{ record.version }}</b><span>版本</span></div>
-      <div class="kpi"><b>{{ facts.counts.evidences }}</b><span>经历条数</span></div>
-      <div class="kpi"><b>{{ facts.counts.covered_requirements }}/{{ facts.counts.requirements }}</b><span>岗位要求覆盖</span></div>
-      <div class="kpi"><b>{{ facts.counts.targets }}</b><span>追问数</span></div>
+      <div class="kpi"><b>{{ facts.counts.recommended_n }}</b><span>采用经历数</span></div>
+      <div class="kpi"><b>{% if facts.recommended %}{{ facts.recommended.p50 }}{% else %}-{% endif %}</b><span>P50（万元）</span></div>
+      <div class="kpi"><b>{% if facts.stance %}{{ facts.stance.label }}{% else %}无判定{% endif %}</b><span>当前定位</span></div>
       <div class="kpi"><b>{{ gate.checks_count }}</b><span>门禁项</span></div>
     </div>
   </section>
 
   <section class="card">
-    <h2>岗位要求覆盖</h2>
+    <h2>追问题单综述</h2>
+    <p>{{ output.summary }}</p>
+  </section>
+
+  <section class="card">
+    <h2>STAR 分层追问</h2>
     <table>
-      <thead><tr><th>要求</th><th>内容</th><th>关键词</th><th>覆盖</th><th>对应经历</th></tr></thead>
+      <thead><tr><th>判定</th><th>经历数</th><th>P25</th><th>P50</th><th>P75</th><th>经历量</th></tr></thead>
       <tbody>
-      {% for row in facts.coverage.rows %}
+      {% for caliber in facts.calibers %}
         <tr>
-          <td>{{ row.req_id }}</td>
-          <td>{{ row.text }}</td>
-          <td>{{ row.keywords | join("、") }}</td>
-          <td>{% if row.covered %}<span class="ok">是</span>{% else %}<span class="bad">否</span>{% endif %}</td>
-          <td>{{ row.evidence_ids | join("、") or "-" }}</td>
+          <td>{{ caliber.label }}</td>
+          <td>{{ caliber.n }}</td>
+          <td>{{ caliber.p25 if caliber.p25 is not none else '-' }}</td>
+          <td>{{ caliber.p50 if caliber.p50 is not none else '-' }}</td>
+          <td>{{ caliber.p75 if caliber.p75 is not none else '-' }}</td>
+          <td>{{ '充足' if caliber.sufficient else '不足' }}</td>
         </tr>
       {% endfor %}
       </tbody>
@@ -65,86 +72,54 @@
   </section>
 
   <section class="card">
-    <h2>经历 STAR 诊断</h2>
+    <h2>经历可比性对照</h2>
     <table>
-      <thead>
-        <tr><th>经历</th><th>标题</th><th>距今天数</th><th>背景</th><th>任务</th><th>行动</th><th>结果</th><th>厚度</th><th>归属</th></tr>
-      </thead>
+      <thead><tr><th>经历</th><th>可比性说明</th><th>职责原文引文</th></tr></thead>
       <tbody>
-      {% for item in facts.evidences %}
+      {% for item in output.sample_rows %}
         <tr>
-          <td>{{ item.evidence_id }}</td>
-          <td>{{ item.title }}</td>
-          <td>{{ item.age_days }}</td>
-          <td>{{ "有" if item.star.SITUATION else "缺" }}</td>
-          <td>{{ "有" if item.star.TASK else "缺" }}</td>
-          <td>{{ "有" if item.star.ACTION else "缺" }}</td>
-          <td>{{ "有" if item.star.RESULT else "缺" }}</td>
-          <td>{{ item.strength }}/4</td>
-          <td>{{ item.ownership }}</td>
+          <td><code>{{ item.sample_id }}</code></td>
+          <td>{{ item.comparability }}</td>
+          <td>{{ item.quote }}</td>
         </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    <h3>排除经历</h3>
+    <table>
+      <thead><tr><th>经历</th><th>不可比原因</th></tr></thead>
+      <tbody>
+      {% for item in output.excluded %}
+        <tr><td><code>{{ item.sample_id }}</code></td><td>{{ item.reason }}</td></tr>
       {% endfor %}
       </tbody>
     </table>
   </section>
 
   <section class="card">
-    <h2>必答追问目标（程序给定）</h2>
-    <table>
-      <thead><tr><th>目标</th><th>维度</th><th>层级</th><th>为什么必须问</th></tr></thead>
-      <tbody>
-      {% for target in facts.targets %}
-        <tr>
-          <td><code>{{ target.target_id }}</code></td>
-          <td>{{ target.dimension_label }}</td>
-          <td>{{ target.level_label }}</td>
-          <td>{{ target.reason }}</td>
-        </tr>
-      {% endfor %}
-      </tbody>
-    </table>
+    <h2>定位、涨幅与风险</h2>
+    <h3>定位与涨幅空间</h3>
+    {% for item in output.positioning %}<p>· {{ item }}</p>{% endfor %}
+    <h3>风险提示</h3>
+    {% for item in output.risks %}<p>· {{ item }}</p>{% endfor %}
   </section>
 
   <section class="card">
-    <h2>面试追问题单</h2>
-    <table>
-      <thead><tr><th>编号</th><th>目标</th><th>问题</th><th>依据原文</th><th>追问目的</th><th>要听什么</th></tr></thead>
-      <tbody>
-      {% for item in output.questions %}
-        <tr>
-          <td>{{ item.question_id }}</td>
-          <td><code>{{ item.target_id }}</code></td>
-          <td>{{ item.question }}</td>
-          <td class="muted">{{ item.anchor or "—" }}</td>
-          <td>{{ item.purpose }}</td>
-          <td>{{ item.listen_for }}</td>
-        </tr>
-      {% endfor %}
-      </tbody>
-    </table>
+    <h2>待确认清单</h2>
+    {% for item in output.checks %}<p>☐ {{ item }}</p>{% endfor %}
   </section>
 
   <section class="card">
-    <h2>缺口与风险</h2>
-    <h3>缺口说明</h3>
-    <ul>{% for item in output.gap_notes %}<li>{{ item }}</li>{% endfor %}</ul>
-    <h3>面试前待确认</h3>
-    <ul>{% for item in output.checks %}<li>{{ item }}</li>{% endfor %}</ul>
-    <h3>提问风险</h3>
-    <ul>{% for item in output.risks %}<li>{{ item }}</li>{% endfor %}</ul>
-  </section>
-
-  <section class="card">
-    <h2>{{ gate.checks_count }} 项门禁</h2>
+    <h2>门禁明细（{{ gate.checks_count }} 项）</h2>
     <table>
-      <thead><tr><th>编号</th><th>检查项</th><th>结果</th><th>细节</th></tr></thead>
+      <thead><tr><th>编号</th><th>检查项</th><th>结果</th><th>说明</th></tr></thead>
       <tbody>
-      {% for item in gate.checks %}
+      {% for check in gate.checks %}
         <tr>
-          <td>{{ item.id }}</td>
-          <td>{{ item.name }}</td>
-          <td>{% if item.ok %}<span class="ok">通过</span>{% else %}<span class="bad">失败</span>{% endif %}</td>
-          <td class="muted">{{ item.detail }}</td>
+          <td><code>{{ check.id }}</code></td>
+          <td>{{ check.name }}</td>
+          <td class="{{ 'ok' if check.ok else 'bad' }}">{{ '通过' if check.ok else '失败' }}</td>
+          <td class="muted">{{ check.detail }}</td>
         </tr>
       {% endfor %}
       </tbody>
@@ -153,10 +128,16 @@
 
   <section class="card">
     <h2>Markdown 成稿</h2>
+    <p><a href="/reports/{{ digests.review_id }}/sheet">下载 Markdown</a> · {{ record.markdown | length }} 字符</p>
     <pre>{{ record.markdown }}</pre>
-    <p class="muted">输入摘要 {{ digests.input_sha256 }}</p>
-    <p class="muted">事实摘要 {{ digests.facts_sha256 }}</p>
-    <p class="muted">成稿摘要 {{ digests.final_sha256 }}</p>
+  </section>
+
+  <section class="card">
+    <h2>摘要</h2>
+    <p>输入：<code>{{ digests.input_sha256 }}</code></p>
+    <p>事实：<code>{{ digests.facts_sha256 }}</code></p>
+    <p>成稿：<code>{{ digests.final_sha256 }}</code></p>
+    <p class="muted">城市折算、加权层级、经历量判断与涨幅差由程序计算；确认前会重算摘要，篡改会被拦截。</p>
   </section>
 </main>
 </body>

@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="section-head">
+  <div>
+    <p class="eyebrow">追问题单 · {{ record.review_id }}</p>
+    <h1>追问题单 · {{ facts.job.title }}</h1>
+    <p class="muted">追问题单详情：目标覆盖、分层问题、缺口与确认动作。</p>
+  </div>
+  <span class="badge">{{ record.status }} · v{{ record.version }}</span>
+</section>
+
+<section class="card">
+  <h2>结论摘要</h2>
+  <p>{{ output.summary }}</p>
+  <div class="grid three">
+    <div><b>经历 / 岗位要求 / 追问</b><p>{{ facts.counts.evidences }} / {{ facts.counts.requirements }} / {{ facts.counts.targets }}</p></div>
+    <div><b>要求覆盖</b><p>{{ facts.counts.covered_requirements }} / {{ facts.counts.requirements }}（{{ facts.coverage.ratio }}）</p></div>
+    <div><b>结论</b><p>{{ facts.stance.label }}</p></div>
+  </div>
+</section>
+
+<section class="card">
+  <h2>分层追问清单</h2>
+  <table>
+    <thead><tr><th>编号</th><th>层级 / 维度</th><th>问题</th><th>依据引文</th><th>要听的信号</th></tr></thead>
+    <tbody>
+    {% for row in output.questions %}
+      <tr>
+        <td>{{ row.question_id }}</td>
+        <td>{{ row.level }} · {{ row.dimension }}</td>
+        <td>{{ row.question }}</td>
+        <td>{{ row.anchor or "—" }}</td>
+        <td>{{ row.listen_for }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section class="card">
+  <h2>岗位要求缺口说明</h2>
+  <ul>{% for item in output.gap_notes %}<li>{{ item }}</li>{% endfor %}</ul>
+  <p class="muted">未覆盖要求：{{ facts.coverage.uncovered | join("、") or "无" }}。</p>
+</section>
+
+<section class="card">
+  <h2>经历证据与 STAR 覆盖</h2>
+  <table>
+    <thead><tr><th>经历</th><th>标题</th><th>STAR 覆盖</th><th>缺失</th><th>贡献强度</th></tr></thead>
+    <tbody>
+    {% for row in facts.evidences %}
+      <tr>
+        <td>{{ row.evidence_id }}</td>
+        <td>{{ row.title }}</td>
+        <td>S {{ "✓" if row.star.SITUATION else "—" }} / T {{ "✓" if row.star.TASK else "—" }} / A {{ "✓" if row.star.ACTION else "—" }} / R {{ "✓" if row.star.RESULT else "—" }}</td>
+        <td>{{ row.missing | join("、") or "无" }}</td>
+        <td>{{ row.ownership }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section class="grid two">
+  <article class="card">
+    <h2>风险</h2>
+    <ul>{% for item in output.risks %}<li>{{ item }}</li>{% endfor %}</ul>
+  </article>
+  <article class="card">
+    <h2>确认前核对</h2>
+    <ul>{% for item in output.checks %}<li>{{ item }}</li>{% endfor %}</ul>
+  </article>
+</section>
+
+<section class="card">
+  <h2>程序判定与证据</h2>
+  <p class="muted">{{ plan.explanation or "本稿由直连生成，无工具轨迹。" }}</p>
+  <table>
+    <thead><tr><th>问题码</th><th>严重度</th><th>说明</th></tr></thead>
+    <tbody>
+    {% for row in facts.problems %}
+      <tr><td>{{ row.code }}</td><td>{{ row.severity }}</td><td>{{ row.require }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <div class="result-line"><b>输入</b><span>{{ digests.input_sha256 }}</span></div>
+  <div class="result-line"><b>事实</b><span>{{ digests.facts_sha256 }}</span></div>
+  <div class="result-line"><b>终稿</b><span>{{ digests.final_sha256 }}</span></div>
+  {% if digests.plan_sha256 %}<div class="result-line"><b>计划</b><span>{{ digests.plan_sha256 }}</span></div>{% endif %}
+  <div class="inline">
+    <form method="post" action="/reports/{{ record.review_id }}/confirm-page"><button class="button primary" type="submit">确认定稿</button></form>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="hero">
+  <p class="eyebrow">方法</p>
+  <h1>先核清经历，再定追问</h1>
+  <p class="lede">顺序不可颠倒：程序先判 STAR 覆盖与贡献边界，再派生追问目标；模型只把目标写成问题。</p>
+</section>
+<section class="grid three">
+  <article class="card"><h2>1. 经历取证</h2><p>逐条扫描 S/T/A/R 文本标记，统计覆盖维度与强度；只有参与/协助而无本人动作判贡献边界不清。</p></article>
+  <article class="card"><h2>2. 要求覆盖</h2><p>岗位要求按关键词匹配经历原文，未覆盖项转成现场确认目标；覆盖比例低于 0.8 判材料不足。</p></article>
+  <article class="card"><h2>3. 分层追问</h2><p>缺失维度按 L1 背景、L2 行动、L3 判断、L4 结果绑定；已交代四维的经历追问判断与取舍。</p></article>
+</section>
+<section class="card">
+  <h2>阻断与提醒</h2>
+  <p>贡献边界不清、经历描述过薄属阻断，必须优先问清本人动作；结果未量化、经历待更新、岗位要求未覆盖属提醒。</p>
+  <p class="muted">共 {{ gate_checks }} 项门禁，覆盖结构、目标一一对应、维度与层级、引文、观察点、风险与禁用词。</p>
+</section>
+{% endblock %}

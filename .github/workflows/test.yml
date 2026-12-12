@@ -16,6 +16,7 @@ jobs:
         python-version: ["3.10", "3.12"]
     env:
       INTERVIEW_PROBE_SYNTHETIC_EVIDENCE: evidence/synthetic-http-evidence.json
+      INTERVIEW_PROBE_AGENT_EVIDENCE: evidence/agent-http-evidence.json
       INTERVIEW_PROBE_DB: build/interview-probe.sqlite3
     steps:
       - name: Checkout
@@ -112,6 +113,15 @@ jobs:
         with:
           name: synthetic-evidence-${{ matrix.python-version }}
           path: evidence/synthetic-http-evidence.json
+          if-no-files-found: warn
+      - name: Agent loop evidence
+        run: python scripts/agent_evidence.py
+      - name: Upload agent evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: agent-evidence-${{ matrix.python-version }}
+          path: evidence/agent-http-evidence.json
           if-no-files-found: warn
       - name: Doctor
         run: python -m interview_probe doctor

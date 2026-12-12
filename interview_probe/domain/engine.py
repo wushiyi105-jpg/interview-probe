@@ -19,9 +19,17 @@ from interview_probe.domain.model import (
     build_messages,
     parse_output,
 )
+from interview_probe.domain.plan import (
+    PlanError,
+    explain_trace,
+    plan_summary,
+    replay_tools,
+    run_agent_plan,
+)
 from interview_probe.domain.render import render_sheet
 from interview_probe.domain.spec import ARTIFACT_KIND, MODEL_TASK, OUTPUT_KEYS, SCHEMA_VERSION
 from interview_probe.domain.store import Store
+from interview_probe.domain.tools import TOOL_STEP_LIMIT
 
 REQUIRED_FIELDS = ("case_id", "title", "context", "facts", "sources")
 
@@ -155,15 +163,18 @@ def assemble(
     gate: dict[str, Any],
     version: int,
     status: str,
+    plan: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     input_sha = canonical_digest(case)
     facts_sha = digest_of(facts)
+    plan_body = plan or {}
     final_sha = digest_of(
         {
             "input": input_sha,
             "facts": facts_sha,
             "output": output,
             "gate": {"passed": gate["passed"], "failed": gate["failed"]},
+            "plan": plan_body,
         }
     )
     review_seed = digest_of({"final": final_sha, "version": version})
@@ -173,6 +184,8 @@ def assemble(
         "final_sha256": final_sha,
         "review_id": "IP-" + review_seed[:12].upper(),
     }
+    if plan:
+        digests["plan_sha256"] = digest_of(plan)
     markdown = render_sheet(case, facts, output, gate, digests)
     record = {
         "review_id": digests["review_id"],
@@ -188,6 +201,7 @@ def assemble(
             "facts": facts,
             "output": output,
             "gate": gate,
+            "plan": plan_body,
             "digests": digests,
         },
     }
@@ -287,6 +301,61 @@ def run_sheet(
     return result
 
 
+def run_agent_sheet(
+    case: dict[str, Any],
+    decide: Any = None,
+    transport: Any = None,
+    store: Store | None = None,
+    config: ModelConfig | None = None,
+) -> dict[str, Any]:
+    """Runtime model reads evidence through tools, then submits the final sheet."""
+    validate_case(case)
+    facts = _build_facts(case)
+    source_refs = [
+        {"name": item["name"].strip(), "version": item["version"].strip()}
+        for item in case["sources"]
+    ]
+    if decide is None:
+        if transport is None:
+            if config is None:
+                config = ModelConfig.from_env()
+            transport = HttpTransport(config)
+
+        def default_decide(state: dict[str, Any], trace: list[dict[str, Any]]) -> dict[str, Any]:
+            tools = json.dumps(state["tools"], ensure_ascii=False)
+            history = json.dumps(trace, ensure_ascii=False, default=str)
+            instruction = (
+                "你可以调用只读工具读取候选人经历与岗位要求证据，然后一次性给出最终题单。"
+                "每步只输出一个 JSON 对象：\n"
+                '调用工具时：{"action":"tool","tool":"工具名","args":{...},"reason":"为什么查"}\n'
+                '给出终稿时：{"action":"final","output":{五个键},"reason":"结论"}\n'
+                f"可用工具：{tools}\n已执行步骤：{history}\n"
+                f"当前是第 {state['step']} 步，最多 {TOOL_STEP_LIMIT} 步。"
+                "至少先调用两个不同工具读取证据，再给终稿；终稿必须通过全部确定性门禁。"
+            )
+            return transport.complete(
+                build_messages(facts) + [{"role": "user", "content": instruction}]
+            )
+
+        decide_fn = default_decide
+    else:
+        decide_fn = decide
+    output, trace = run_agent_plan(facts, source_refs, decide_fn)
+    used = [item["tool"] for item in trace if item.get("action") == "tool" and item.get("ok")]
+    if len(set(used)) < 2:
+        raise PlanError("agent must read at least two distinct evidence tools before final")
+    gate = check_output(output, facts)
+    plan = plan_summary(trace)
+    plan["trace"] = trace
+    plan["explanation"] = explain_trace(trace)
+    store = store or Store()
+    version = store.next_version(case["case_id"].strip(), canonical_digest(case))
+    result = assemble(case, facts, output, gate, version, "model_validated", plan)
+    _store_result(result, store)
+    result["http_requests"] = getattr(transport, "requests", 0)
+    return result
+
+
 def apply_edits(
     review_id: str, patch: dict[str, Any], store: Store | None = None
 ) -> dict[str, Any]:
@@ -309,9 +378,10 @@ def apply_edits(
         raise EditsRejected(str(exc)) from exc
     case = stored["payload"]["case"]
     facts = stored["payload"]["facts"]
+    plan = stored["payload"].get("plan") or {}
     gate = check_output(output, facts)
     version = store.next_version(stored["case_id"], stored["input_sha256"])
-    result = assemble(case, facts, output, gate, version, "edited")
+    result = assemble(case, facts, output, gate, version, "edited", plan or None)
     stamp = {"at": result["record"]["updated_at"], "keys": sorted(patch)}
     edits = stored["edits"] + [stamp]
     _store_result(result, store, edits)
@@ -327,6 +397,7 @@ def confirm_sheet(review_id: str, store: Store | None = None) -> dict[str, Any]:
     if stored is None:
         raise SheetNotFound(review_id)
     payload = stored["payload"]
+    plan = payload.get("plan") or {}
     recomputed = digest_of(
         {
             "input": payload["digests"]["input_sha256"],
@@ -336,10 +407,25 @@ def confirm_sheet(review_id: str, store: Store | None = None) -> dict[str, Any]:
                 "passed": payload["gate"]["passed"],
                 "failed": payload["gate"]["failed"],
             },
+            "plan": plan,
         }
     )
     if recomputed != payload["digests"]["final_sha256"]:
         raise TamperError("stored payload does not match its digest")
+    if canonical_digest(payload["case"]) != payload["digests"]["input_sha256"]:
+        raise TamperError("stored case does not match its input digest")
+    fresh = _build_facts(payload["case"])
+    if digest_of(fresh) != payload["digests"]["facts_sha256"]:
+        raise TamperError("facts no longer reproduce the stored digest")
+    if plan.get("trace"):
+        source_refs = [
+            {"name": item["name"].strip(), "version": item["version"].strip()}
+            for item in payload["case"]["sources"]
+        ]
+        replay_tools(fresh, source_refs, plan["trace"])
+    gate = check_output(payload["output"], fresh)
+    if not gate["passed"]:
+        raise TamperError("stored output no longer passes the deterministic gates")
     if stored["status"] == "confirmed":
         return stored
     record = dict(stored)

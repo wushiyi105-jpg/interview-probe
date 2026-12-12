@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="hero">
+  <p class="eyebrow">面试出题 · STAR 追问</p>
+  <h1>先核清经历，<br>再出有层次的追问。</h1>
+  <p class="lede">
+    STAR 覆盖、个人贡献强度、岗位要求缺口与追问目标由程序确定；
+    模型只读证据后把每个目标写成具体问题，说明为什么问、要听什么信号，不打分也不给录用建议。
+  </p>
+  <div class="inline">
+    <a class="button primary" href="/workbench">开始出题</a>
+    <a class="button" href="/method">看判定方法</a>
+  </div>
+</section>
+
+<section class="grid three">
+  <article class="card">
+    <h2>程序先判</h2>
+    <p>门禁项 {{ gate_checks }} 项锁死追问目标、维度、层级与引文，模型不能增删目标或升降层级。</p>
+  </article>
+  <article class="card">
+    <h2>证据可回放</h2>
+    <p>每个只读工具观察都带 SHA256；确认时逐工具重放，任何改动直接 409。</p>
+  </article>
+  <article class="card">
+    <h2>缺口可核对</h2>
+    <p>岗位要求覆盖、未覆盖清单与贡献边界风险全部落到题单，确认后才算定稿。</p>
+  </article>
+</section>
+
+<section class="card">
+  <div class="section-head">
+    <h2>已生成的追问题单</h2>
+    <span class="badge">{{ summary.statements }} 份</span>
+  </div>
+  {% if records %}
+  <table>
+    <thead><tr><th>编号</th><th>状态</th><th>追问目标</th><th>阻断</th><th>版本</th><th></th></tr></thead>
+    <tbody>
+      {% for row in records %}
+      <tr>
+        <td>{{ row.review_id }}</td>
+        <td>{{ row.status }}</td>
+        <td>{{ row.target_count }}</td>
+        <td>{{ row.blocking }}</td>
+        <td>v{{ row.version }}</td>
+        <td><a href="/reports/{{ row.review_id }}/page">打开</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="muted">还没有追问题单。去工作台粘贴样例，模型会先查证据再出题。</p>
+  {% endif %}
+</section>
+{% endblock %}
