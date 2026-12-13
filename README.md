@@ -52,3 +52,5 @@ Web：`POST /reports` 生成、`GET /reports/{id}/page` 查看、`POST /reports/
 
 - 只出题与追问，不评分、不给录用建议、不预测通过率。
 - 不使用真实 Key；CI 只跑合成 HTTP 服务。
+
+Nathaniel Brooks · GitHub @wushiyi105-jpg · MiltonWouters@outlook.com

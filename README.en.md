@@ -26,4 +26,4 @@ uvicorn interview_probe.iface.web:app --reload
 
 ## Author
 
-Luo Zhizhi · GitHub @wushiyi105-jpg · 15071889700
+Nathaniel Brooks · GitHub @wushiyi105-jpg · MiltonWouters@outlook.com
