@@ -10,6 +10,14 @@
 </section>
 
 <section class="card">
+  <h2>版本与来源</h2>
+  <p class="muted">阶段：{{ record.payload.stage or "base" }} · 人工编辑：{{ "是" if record.payload.edited else "否" }} · 编辑次数：{{ record.payload.edit_log | length }}</p>
+  <div class="result-line"><b>原模型稿</b><span>{{ digests.original_output_sha256 or "—" }}</span></div>
+  <div class="result-line"><b>模型稿</b><span>{{ digests.model_output_sha256 or "—" }}</span></div>
+  <div class="result-line"><b>Markdown</b><span>{{ digests.markdown_sha256 or "—" }}</span></div>
+</section>
+
+<section class="card">
   <h2>结论摘要</h2>
   <p>{{ output.summary }}</p>
   <div class="grid three">
@@ -87,6 +95,17 @@
   <div class="result-line"><b>事实</b><span>{{ digests.facts_sha256 }}</span></div>
   <div class="result-line"><b>终稿</b><span>{{ digests.final_sha256 }}</span></div>
   {% if digests.plan_sha256 %}<div class="result-line"><b>计划</b><span>{{ digests.plan_sha256 }}</span></div>{% endif %}
+  {% if record.payload.edit_log %}
+  <h3>人工编辑记录</h3>
+  <table>
+    <thead><tr><th>时间</th><th>字段</th><th>前稿</th><th>后稿</th></tr></thead>
+    <tbody>
+    {% for item in record.payload.edit_log %}
+      <tr><td>{{ item.at }}</td><td>{{ item.fields | join("、") }}</td><td><code>{{ item.before_sha256[:12] }}</code></td><td><code>{{ item.after_sha256[:12] }}</code></td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
   <div class="inline">
     <form method="post" action="/reports/{{ record.review_id }}/confirm-page"><button class="button primary" type="submit">确认定稿</button></form>
   </div>

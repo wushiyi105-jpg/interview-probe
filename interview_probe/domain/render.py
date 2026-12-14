@@ -21,6 +21,10 @@ def render_sheet(
     output: dict[str, Any],
     gate: dict[str, Any],
     digests: dict[str, str],
+    *,
+    stage: str = "base",
+    edited: bool = False,
+    edit_log: list[dict[str, Any]] | None = None,
 ) -> str:
     job = facts["job"]
     candidate = facts["candidate"]
@@ -43,6 +47,7 @@ def render_sheet(
         f"必答追问 {counts['targets']} 个，缺口 {counts['problems']} 条，"
         f"结论：{facts['stance']['label']}"
     )
+    lines.append(f"- 阶段：{stage}；是否人工编辑：{'是' if edited else '否'}")
 
     lines.append("")
     lines.append("## 1. 岗位与候选人概览")
@@ -151,8 +156,20 @@ def render_sheet(
     lines.append("")
     lines.append(f"- 输入摘要：`{digests['input_sha256']}`")
     lines.append(f"- 事实摘要：`{digests['facts_sha256']}`")
+    lines.append(f"- 原模型稿摘要：`{digests.get('original_output_sha256', '')}`")
+    lines.append(f"- 模型稿摘要：`{digests.get('model_output_sha256', '')}`")
     lines.append(f"- 成稿摘要：`{digests['final_sha256']}`")
     lines.append(f"- 题单编号：`{digests['review_id']}`")
+    if edited:
+        lines.append("")
+        lines.append("## 9. 人工编辑记录")
+        lines.append("")
+        for index, entry in enumerate(edit_log or [], start=1):
+            fields = "、".join(entry.get("fields", []))
+            lines.append(
+                f"{index}. {entry.get('at', '')} 修改 {fields}；"
+                f"前稿 `{entry.get('before_sha256', '')}`，后稿 `{entry.get('after_sha256', '')}`。"
+            )
     lines.append("")
     lines.append("> STAR 覆盖、岗位要求覆盖、追问目标与层级由程序确定性判定；")
     lines.append("> 模型只负责把目标写成问题并说明要听的信号，不得打分或给录用建议。")

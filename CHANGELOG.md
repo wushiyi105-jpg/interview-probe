@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.1 - 2026-12-15
+
+- IP-R1：持久化 case/draft/facts/原模型稿/模型稿/门禁/计划/阶段/编辑日志/模型元数据；确认时重建完整事实、重渲染 Markdown 并核对字节与 SHA；严格校验 Agent 连续步序、唯一末步 final、成功/失败工具重放与原稿绑定。
+- IP-R2：逐字段实时解析外部环境与 SQLite，非空环境变量优先；清除只保存值不删外部 Key；空 Key 不发送 Authorization。
+- IP-R3：新增 15 文件实际证据（双合法 base、完整 HTTP exchange、Agent 失败恢复、合法编辑/确认、live BYOK、原始字节 manifest 与单字节篡改）。
+
 ## 0.4.0 - 2026-12-12
 
 - 阶段 C：7 个只读取证工具、tool-or-final 计划、观察 SHA 与确认重放。

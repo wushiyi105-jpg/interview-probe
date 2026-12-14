@@ -12,7 +12,6 @@ from fastapi.templating import Jinja2Templates
 
 from interview_probe import __version__
 from interview_probe.domain.ai_settings import (
-    apply_env,
     clear_key,
     probe_saved,
     save_settings,
@@ -64,6 +63,10 @@ def _record_json(record: dict[str, Any]) -> dict[str, Any]:
         "output": record["payload"]["output"],
         "gate": record["payload"]["gate"],
         "facts": record["payload"]["facts"],
+        "stage": record["payload"].get("stage", "base"),
+        "edited": record["payload"].get("edited", False),
+        "edit_log": record["payload"].get("edit_log", []),
+        "plan": record["payload"].get("plan") or {},
         "markdown": record["markdown"],
     }
 
@@ -314,7 +317,6 @@ def probe_settings() -> dict[str, Any]:
 
 @app.post("/agent/reports")
 def create_agent_report(case: dict[str, Any]) -> dict[str, Any]:
-    apply_env()
     try:
         result = run_agent_sheet(case, store=Store())
     except (CaseValidationError, FactsError) as exc:

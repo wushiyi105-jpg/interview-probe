@@ -120,7 +120,8 @@ def test_edit_creates_new_version(
     store = Store(tmp_path / "db.sqlite3")
     result = run_sheet(sample_case(), transport_for(model_server), store=store)
     review_id = result["digests"]["review_id"]
-    outcome = apply_edits(review_id, {"checks": result["output"]["checks"]}, store=store)
+    checks = result["output"]["checks"] + ["补充核对授权材料与项目区间是否一致。"]
+    outcome = apply_edits(review_id, {"checks": checks}, store=store)
     assert outcome["version"] == 2
     assert outcome["status"] == "edited"
     assert outcome["edits"]

@@ -45,6 +45,7 @@ class ModelState:
         self.delay_seconds = 0.0
         self.requests = 0
         self.raw_body: bytes = b""
+        self.last_headers: dict[str, str] = {}
         self.last_messages: list[dict[str, str]] = []
         self.queue: list[dict[str, Any]] = []
 
@@ -65,6 +66,9 @@ def model_server(model_state: ModelState) -> Iterator[str]:
             body = self.rfile.read(length)
             model_state.requests += 1
             model_state.raw_body = body
+            model_state.last_headers = {
+                key.lower(): value for key, value in self.headers.items()
+            }
             try:
                 model_state.last_messages = json.loads(body.decode("utf-8"))["messages"]
             except (KeyError, json.JSONDecodeError):

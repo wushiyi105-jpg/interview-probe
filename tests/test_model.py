@@ -7,6 +7,7 @@ from typing import Any
 
 import pytest
 
+from interview_probe.domain.ai_settings import effective_config
 from interview_probe.domain.facts import build_facts
 from interview_probe.domain.model import (
     HttpTransport,
@@ -27,30 +28,33 @@ def facts() -> dict[str, Any]:
     return build_facts(sample_case())
 
 
-def test_config_from_env(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_effective_config_from_env(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("INTERVIEW_PROBE_DB", str(tmp_path / "settings.sqlite3"))
     monkeypatch.setenv("LLM_BASE_URL", "http://127.0.0.1:9/v1/")
     monkeypatch.setenv("LLM_MODEL", "synthetic-model")
     monkeypatch.setenv("LLM_API_KEY", "test-key")
     monkeypatch.setenv("LLM_TIMEOUT_SECONDS", "7")
-    config = ModelConfig.from_env()
+    config = effective_config()
     assert config.base_url == "http://127.0.0.1:9/v1"
     assert config.model == "synthetic-model"
     assert config.timeout_seconds == 7.0
 
 
-def test_config_requires_base_and_model(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_config_requires_base_and_model(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("INTERVIEW_PROBE_DB", str(tmp_path / "settings.sqlite3"))
     monkeypatch.delenv("LLM_BASE_URL", raising=False)
     monkeypatch.delenv("LLM_MODEL", raising=False)
     with pytest.raises(ModelConfigError):
-        ModelConfig.from_env()
+        effective_config()
 
 
-def test_config_rejects_bad_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_config_rejects_bad_timeout(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("INTERVIEW_PROBE_DB", str(tmp_path / "settings.sqlite3"))
     monkeypatch.setenv("LLM_BASE_URL", "http://127.0.0.1:9")
     monkeypatch.setenv("LLM_MODEL", "m")
     monkeypatch.setenv("LLM_TIMEOUT_SECONDS", "soon")
     with pytest.raises(ModelConfigError):
-        ModelConfig.from_env()
+        effective_config()
 
 
 def test_messages_carry_targets_and_counts() -> None:

@@ -10,11 +10,17 @@ async function refresh() {
   $("model-name").value = view.model || "";
   $("api-key").value = "";
   $("settings-view").classList.remove("empty");
+  const fields = view.fields || {};
+  const sourceLabel = (name) => (fields[name] && fields[name].source) || "none";
   $("settings-view").innerHTML = `
     <div class="result-line"><b>地址</b><span>${esc(view.base_url || "未设置")}</span></div>
+    <div class="result-line"><b>地址来源</b><span>${esc(sourceLabel("base_url"))}</span></div>
     <div class="result-line"><b>模型</b><span>${esc(view.model || "未设置")}</span></div>
+    <div class="result-line"><b>模型来源</b><span>${esc(sourceLabel("model"))}</span></div>
     <div class="result-line"><b>Key</b><span>${esc(view.key_masked || "未设置")}</span></div>
-    <div class="result-line"><b>来源</b><span>${esc(view.source || "database")}</span></div>`;
+    <div class="result-line"><b>Key来源</b><span>${esc(sourceLabel("api_key"))}</span></div>
+    <div class="result-line"><b>超时</b><span>${esc((fields.timeout_seconds && fields.timeout_seconds.value) || "30")} 秒</span></div>
+    <div class="result-line"><b>总体来源</b><span>${esc(view.source || "none")}</span></div>`;
 }
 
 async function save() {
