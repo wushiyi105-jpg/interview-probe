@@ -7,8 +7,18 @@ import json
 from collections.abc import Callable
 from typing import Any
 
-TOOL_VERSION = "1.0"
-TOOL_STEP_LIMIT = 5
+TOOL_VERSION = "1.1"
+TOOL_STEP_LIMIT = 10
+
+TOOL_ARG_SCHEMAS: dict[str, dict[str, str]] = {
+    "probe_overview": {},
+    "job_detail": {},
+    "candidate_detail": {},
+    "evidence_detail": {"evidence_id": "E01"},
+    "target_detail": {"target_id": "E01:JUDGEMENT"},
+    "gap_detail": {},
+    "source_lookup": {"source_id": "S1"},
+}
 
 
 class ToolError(ValueError):
@@ -84,7 +94,12 @@ class ToolRegistry:
 
     def describe(self) -> list[dict[str, Any]]:
         return [
-            {"name": name, "description": desc} for name, (desc, _) in sorted(self._tools.items())
+            {
+                "name": name,
+                "description": desc,
+                "args_schema": TOOL_ARG_SCHEMAS.get(name, {}),
+            }
+            for name, (desc, _) in sorted(self._tools.items())
         ]
 
     def call(self, name: Any, args: Any) -> dict[str, Any]:

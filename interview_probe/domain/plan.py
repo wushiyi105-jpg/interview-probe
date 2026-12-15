@@ -59,6 +59,8 @@ def _decision(step: Any, index: int) -> dict[str, Any]:
         raise PlanError(f"step {index} action must be tool or final")
     if action == "tool":
         expected = {"action", "tool", "args", "reason"}
+        if "args" not in step:
+            step = {**step, "args": {}}
     else:
         expected = {"action", "output", "reason"}
     extra = [key for key in step if key not in expected]
@@ -77,7 +79,12 @@ def validate_output(facts: dict[str, Any], output: Any) -> dict[str, Any]:
         raise PlanError("final output must be an object")
     report = check_output(output, facts)
     if not report["passed"]:
-        raise PlanError("门禁未通过：" + "、".join(report["failed"]))
+        failed = [
+            f"{item['id']} {item['name']}: {item['detail']}".strip()
+            for item in report["checks"]
+            if not item["ok"]
+        ]
+        raise PlanError("门禁未通过：" + "；".join(failed))
     return output
 
 
@@ -87,18 +94,42 @@ def run_agent_plan(
     decide: ActionCallback,
     *,
     max_steps: int = TOOL_STEP_LIMIT,
+    max_rejections: int = 4,
 ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     registry = ToolRegistry(facts, source_refs)
     trace: list[dict[str, Any]] = []
     tool_calls = 0
+    feedback = ""
+    rejections = 0
+    last_rejection = ""
     for index in range(1, max_steps + 1):
         try:
-            step = decide({"step": index, "tools": registry.describe(), "trace": trace}, trace)
+            step = decide(
+                {
+                    "step": index,
+                    "tools": registry.describe(),
+                    "trace": trace,
+                    "feedback": feedback,
+                },
+                trace,
+            )
         except PlanStepLimitError:
             raise
         except Exception as exc:
             raise PlanError(f"model decision failed at step {index}: {exc}") from exc
-        step = _decision(step, index)
+        try:
+            step = _decision(step, index)
+        except PlanError as exc:
+            last_rejection = str(exc)
+            rejections += 1
+            if rejections > max_rejections:
+                raise
+            feedback = (
+                f"上一轮决策未被接受：{exc}。"
+                "只输出一个 JSON 对象，严格使用 action/tool/args/reason 或 "
+                "action/output/reason 键。"
+            )
+            continue
         if step["action"] == "tool":
             try:
                 result = registry.call(step["tool"], step["args"])
@@ -128,11 +159,22 @@ def run_agent_plan(
         try:
             checked = validate_output(facts, step["output"])
         except PlanError as exc:
-            trace.append(_step_record(index, "final", step, ok=False, error=str(exc)))
-            raise
+            last_rejection = str(exc)
+            rejections += 1
+            if rejections > max_rejections:
+                raise
+            feedback = (
+                f"上一轮终稿未被接受：{exc}。"
+                "请对照目标和经历原文修正，只输出一个 JSON 决策对象；"
+                "终稿仍须使用 action/output/reason 包裹。"
+            )
+            continue
         trace.append(_step_record(index, "final", step, ok=True))
         return checked, trace
-    raise PlanStepLimitError(f"plan exceeded {max_steps} steps without final")
+    detail = f"；最后拒绝原因：{last_rejection}" if last_rejection else ""
+    raise PlanStepLimitError(
+        f"plan exceeded {max_steps} steps without final{detail}"
+    )
 
 
 def _digest(payload: Any) -> str:

@@ -163,20 +163,24 @@ def check_output(output: dict[str, Any], facts: dict[str, Any]) -> dict[str, Any
     _check(checks, "G2-4", "每条经历至少一问", not never_asked, ",".join(never_asked))
 
     # G3 numbers
-    def sentence(text: str, ok: bool) -> bool:
-        return ok and text in summary
-
     _check(
         checks,
         "G3-1",
         "summary 经历条数",
-        sentence(f"经历 {counts['evidences']} 条", True),
+        f"经历 {counts['evidences']} 条" in summary
+        or f"{counts['evidences']} 条经历" in summary,
         f"expect 经历 {counts['evidences']} 条",
     )
     cover_text = f"岗位要求覆盖 {counts['covered_requirements']}/{counts['requirements']} 项"
     _check(checks, "G3-2", "summary 岗位要求覆盖", cover_text in summary, f"expect {cover_text}")
-    target_text = f"追问 {counts['targets']} 个"
-    _check(checks, "G3-3", "summary 追问数量", target_text in summary, f"expect {target_text}")
+    _check(
+        checks,
+        "G3-3",
+        "summary 追问数量",
+        f"追问 {counts['targets']} 个" in summary
+        or f"{counts['targets']} 个追问" in summary,
+        f"expect 追问 {counts['targets']} 个",
+    )
     gap_text = f"缺口 {counts['problems']} 条"
     stance_text = f"结论：{stance['label']}"
     _check(

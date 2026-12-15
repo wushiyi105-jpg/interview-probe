@@ -22,7 +22,7 @@
 ## 工具（7 个只读）
 
 `probe_overview`、`job_detail`、`candidate_detail`、`evidence_detail`、`target_detail`、`gap_detail`、`source_lookup`。
-最多 5 步，终稿前至少两个不同工具成功；观察带 `observation_sha256`，确认时逐工具重放。
+最多 10 步，初始上下文不预载经历原文、岗位要求明细和覆盖明细，模型须先调用至少两个不同工具取证；观察带 `observation_sha256`，确认时逐工具重放。终稿门禁失败或决策结构不合法时带反馈重试，失败尝试不写入最终 trace。
 
 ## 门禁（20 项）
 

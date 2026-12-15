@@ -4,7 +4,7 @@
 
 ## 当前阶段
 
-阶段 C：运行时模型、只读工具、多页 UI、BYOK 与可靠性自检完成（0.4.1）。程序先做确定性判定（STAR 四维覆盖、岗位要求关键词覆盖、经历厚度与新鲜度、个人贡献强度），
+阶段 C：运行时模型、只读工具、多页 UI、BYOK 与可靠性自检完成（0.4.2）。agent 模式初始上下文不预载经历原文与岗位要求明细，模型必须先选择只读工具取证，再写题单；程序先做确定性判定（STAR 四维覆盖、岗位要求关键词覆盖、经历厚度与新鲜度、个人贡献强度），
 生成**必答追问目标清单**（每条目标带经历编号、维度、层级、原因）；模型先调用只读工具取证，再把每个目标写成具体问题、说明追问目的与要听的信号，
 经七族 20 项门禁后落库、可修订、可确认。
 
@@ -44,7 +44,7 @@ uvicorn interview_probe.iface.web:app --reload
 
 CLI：`intake` / `run` / `show` / `export` / `revise` / `confirm` / `history` / `doctor` / `agent` / `settings show|save|clear|probe`。
 Web：`POST /reports` 生成、`GET /reports/{id}/page` 查看、`POST /reports/{id}/edits` 修订、`POST /reports/{id}/confirm` 确认。
-模型取证：`POST /agent/reports` 走 tool-or-final，最多 5 步，终稿前至少两个不同工具成功；BYOK 设置页写入 `/api/settings`。
+模型取证：`POST /agent/reports` 走 tool-or-final，最多 10 步；初始上下文不预载经历原文与要求明细，模型须先调用至少两个不同只读工具取证，终稿经 20 项门禁后落库。BYOK 设置页写入 `/api/settings`。
 
 七个页面：`/`、`/workbench`、`/reports/{id}/page`、`/method`、`/assistant`、`/settings`、`/about`；截图见 `docs/screenshots/`。
 

@@ -16,6 +16,7 @@ from interview_probe.domain.model import (
     HttpTransport,
     ModelConfig,
     ModelOutputError,
+    build_agent_messages,
     build_messages,
     parse_output,
 )
@@ -408,18 +409,32 @@ def run_agent_sheet(
         def default_decide(state: dict[str, Any], trace: list[dict[str, Any]]) -> dict[str, Any]:
             tools = json.dumps(state["tools"], ensure_ascii=False)
             history = json.dumps(trace, ensure_ascii=False, default=str)
+            feedback = str(state.get("feedback", "")).strip()
+            feedback_line = f"上一轮反馈：{feedback}\n" if feedback else ""
             instruction = (
                 "你可以调用只读工具读取候选人经历与岗位要求证据，然后一次性给出最终题单。"
-                "每步只输出一个 JSON 对象：\n"
+                "初始上下文没有经历原文、岗位要求明细和覆盖明细，必须自己取证；"
+                "写 anchor 前必须调用 evidence_detail，写缺口说明前必须调用 gap_detail 或 "
+                "job_detail。"
+                "每步只输出一个 JSON 对象，不得把多个 tool 决策拼在一条消息里；\n"
                 '调用工具时：{"action":"tool","tool":"工具名","args":{...},"reason":"为什么查"}\n'
                 '给出终稿时：{"action":"final","output":{五个键},"reason":"结论"}\n'
                 f"可用工具：{tools}\n已执行步骤：{history}\n"
+                f"{feedback_line}"
                 f"当前是第 {state['step']} 步，最多 {TOOL_STEP_LIMIT} 步。"
-                "至少先调用两个不同工具读取证据，再给终稿；终稿必须通过全部确定性门禁。"
+                "至少成功调用两个不同工具后才能给终稿；终稿必须通过全部确定性门禁。"
             )
-            return transport.complete(
-                build_messages(facts) + [{"role": "user", "content": instruction}]
-            )
+            try:
+                return transport.complete(
+                    build_agent_messages(facts) + [{"role": "user", "content": instruction}]
+                )
+            except ModelOutputError as exc:
+                # Return an invalid decision through the normal rejection loop so
+                # the next step can repair malformed JSON or a batched response.
+                return {
+                    "action": "invalid",
+                    "reason": f"上一轮 JSON 无法解析：{exc}",
+                }
 
         decide_fn = default_decide
     else:

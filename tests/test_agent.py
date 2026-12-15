@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import json
 
 import pytest
@@ -16,7 +17,14 @@ from interview_probe.domain.ai_settings import (
     unseal,
 )
 from interview_probe.domain.engine import TamperError, confirm_sheet, run_agent_sheet
-from interview_probe.domain.model import HttpTransport, ModelConfig
+from interview_probe.domain.facts import FactsError
+from interview_probe.domain.model import (
+    HttpTransport,
+    ModelConfig,
+    ModelOutputError,
+    build_agent_messages,
+    parse_envelope,
+)
 from interview_probe.domain.plan import PlanError
 from interview_probe.domain.plan import run_agent_plan as plan_steps
 from interview_probe.domain.store import Store
@@ -38,6 +46,95 @@ def _refs(case):
         {"name": item["name"].strip(), "version": item["version"].strip()}
         for item in case["sources"]
     ]
+
+
+def test_agent_prompt_withholds_raw_evidence_but_lists_targets():
+    from interview_probe.domain.facts import build_facts
+
+    case = _case()
+    facts = build_facts(case)
+    messages = build_agent_messages(facts)
+    user = messages[1]["content"]
+    assert "2024 年接手供应链库存看板" not in user
+    assert "E01:JUDGEMENT" in user
+    assert "岗位要求明细" in user
+    assert len(messages) == 2
+
+
+def test_final_gate_rejection_retries_with_feedback():
+    from interview_probe.domain.facts import build_facts
+    from tests.fixture_model import valid_output
+
+    case = _case()
+    facts = build_facts(case)
+    good = valid_output(facts)
+    bad = copy.deepcopy(good)
+    bad["questions"][0]["level"] = 99
+    seen_feedback: list[str] = []
+
+    def decide(state, trace):
+        seen_feedback.append(state["feedback"])
+        call = len(seen_feedback)
+        if call == 1:
+            return {"action": "tool", "tool": "probe_overview", "args": {}, "reason": "总览"}
+        if call == 2:
+            return {
+                "action": "tool",
+                "tool": "evidence_detail",
+                "args": {"evidence_id": "E01"},
+                "reason": "取原文",
+            }
+        if call == 3:
+            return {"action": "final", "output": bad, "reason": "错误终稿"}
+        return {"action": "final", "output": good, "reason": "修正终稿"}
+
+    output, trace = plan_steps(facts, _refs(case), decide)
+    assert output == good
+    assert [item["step"] for item in trace] == [1, 2, 3]
+    assert trace[-1]["action"] == "final"
+    assert "G6-2" in seen_feedback[3]
+    assert seen_feedback[0] == ""
+
+
+def test_json_fence_is_accepted():
+    envelope = {
+        "choices": [
+            {
+                "message": {
+                    "content": '```json\n{"action": "final", "output": {"ok": true}}\n```'
+                }
+            }
+        ]
+    }
+    assert parse_envelope(envelope)["output"] == {"ok": True}
+
+
+def test_trailing_second_json_is_rejected_even_after_prose():
+    envelope = {
+        "choices": [
+            {
+                "message": {
+                    "content": (
+                        '{"action":"tool","tool":"evidence_detail",'
+                        '"args":{"evidence_id":"E01"},"reason":"first"}\n\n'
+                        'assistant{"action":"tool","tool":"job_detail",'
+                        '"args":{},"reason":"second"}'
+                    )
+                }
+            }
+        ]
+    }
+    with pytest.raises(ModelOutputError, match="multiple different JSON objects"):
+        parse_envelope(envelope)
+
+
+def test_invalid_facts_do_not_create_store(tmp_path, monkeypatch):
+    monkeypatch.setenv("INTERVIEW_PROBE_DB", str(tmp_path / "t3.sqlite3"))
+    case = _case()
+    del case["facts"]["job"]
+    with pytest.raises(FactsError):
+        run_agent_sheet(case)
+    assert not (tmp_path / "t3.sqlite3").exists()
 
 
 def test_tools_are_disjoint_and_reject_unknown():

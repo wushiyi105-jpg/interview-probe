@@ -68,12 +68,15 @@ def run(
     """Call the runtime model, gate the output and persist the sheet."""
     try:
         case = load_case(input_path)
-        result = run_sheet(case, store=Store())
+        result = run_sheet(case)
     except (CaseValidationError, FactsError, json.JSONDecodeError, OSError) as exc:
         console.print(f"[red]输入无效：{exc}[/red]")
         raise typer.Exit(2) from exc
     except ModelConfigError as exc:
         console.print(f"[red]模型未配置：{exc}[/red]")
+        raise typer.Exit(3) from exc
+    except (ModelTimeout, ModelHTTPError) as exc:
+        console.print(f"[red]模型调用失败：{exc}[/red]")
         raise typer.Exit(3) from exc
     except ModelOutputError as exc:
         console.print(f"[red]模型输出不合法：{exc}[/red]")
@@ -83,7 +86,7 @@ def run(
         raise typer.Exit(5) from exc
     if sheet is not None:
         sheet.parent.mkdir(parents=True, exist_ok=True)
-        sheet.write_text(result["markdown"], encoding="utf-8")
+        sheet.write_text(result["markdown"], encoding="utf-8", newline="\n")
     counts = result["facts"]["counts"]
     console.print(f"[green]题单完成：{result['digests']['review_id']}[/green]")
     console.print(
@@ -103,12 +106,15 @@ def agent(
     """Let the runtime model read evidence tools first, then submit the sheet."""
     try:
         case = load_case(input_path)
-        result = run_agent_sheet(case, store=Store())
+        result = run_agent_sheet(case)
     except (CaseValidationError, FactsError, json.JSONDecodeError, OSError) as exc:
         console.print(f"[red]输入无效：{exc}[/red]")
         raise typer.Exit(2) from exc
     except ModelConfigError as exc:
         console.print(f"[red]模型未配置：{exc}[/red]")
+        raise typer.Exit(3) from exc
+    except (ModelTimeout, ModelHTTPError) as exc:
+        console.print(f"[red]模型调用失败：{exc}[/red]")
         raise typer.Exit(3) from exc
     except ModelOutputError as exc:
         console.print(f"[red]模型输出不合法：{exc}[/red]")
@@ -118,7 +124,7 @@ def agent(
         raise typer.Exit(5) from exc
     if sheet is not None:
         sheet.parent.mkdir(parents=True, exist_ok=True)
-        sheet.write_text(result["markdown"], encoding="utf-8")
+        sheet.write_text(result["markdown"], encoding="utf-8", newline="\n")
     plan = result["record"]["payload"].get("plan") or {}
     console.print(f"[green]题单完成：{result['digests']['review_id']}[/green]")
     console.print(
@@ -180,7 +186,7 @@ def export(
         console.print(f"[red]未找到题单：{review_id}[/red]")
         raise typer.Exit(1)
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(stored["markdown"], encoding="utf-8")
+    out.write_text(stored["markdown"], encoding="utf-8", newline="\n")
     console.print(f"[green]已导出：{out}[/green]")
 
 

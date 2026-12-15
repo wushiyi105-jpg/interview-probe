@@ -103,7 +103,7 @@ def intake(case: dict[str, Any]) -> dict[str, Any]:
 @app.post("/reports")
 def create_statement(case: dict[str, Any]) -> JSONResponse:
     try:
-        result = run_sheet(case, store=Store())
+        result = run_sheet(case)
     except (CaseValidationError, FactsError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except ModelConfigError as exc:
@@ -318,7 +318,7 @@ def probe_settings() -> dict[str, Any]:
 @app.post("/agent/reports")
 def create_agent_report(case: dict[str, Any]) -> dict[str, Any]:
     try:
-        result = run_agent_sheet(case, store=Store())
+        result = run_agent_sheet(case)
     except (CaseValidationError, FactsError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except ModelConfigError as exc:

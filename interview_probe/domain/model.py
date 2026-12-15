@@ -17,7 +17,9 @@ SYSTEM_PROMPT = """你是一名面试官助手，任务是为候选人写面试�
 
 硬规则：
 1. questions 必须与输入 targets 一一对应：target_id、evidence_id、dimension、level
-   全部照抄，不得增删目标、不得改维度、不得升降层级。
+   全部照抄，不得增删目标、不得改维度、不得升降层级。每条 question 必须包含且只包含
+   question_id、target_id、evidence_id、dimension、level、question、anchor、purpose、
+   listen_for 九个键；question_id 用 Q1、Q2…且不重复。
 2. summary（{smin}-{smax} 字）必须写明「经历 {n} 条」「岗位要求覆盖 {c}/{t} 项」
    「追问 {q} 个」「缺口 {k} 条」「结论：{stance}」。
 3. 每条问题（{qmin}-{qmax} 字）必须以「？」结尾，问的是可验证的具体动作或数字，
@@ -131,6 +133,48 @@ def build_messages(facts: dict[str, Any]) -> list[dict[str, str]]:
     return [{"role": "system", "content": system}, {"role": "user", "content": user}]
 
 
+def build_agent_messages(facts: dict[str, Any]) -> list[dict[str, str]]:
+    """Build the minimal initial context for tool-or-final agent mode.
+
+    Unlike the single-shot prompt, this payload deliberately withholds evidence
+    text, requirement text and coverage rows. The model must choose read-only
+    tools to fetch the material it needs before writing anchors or gap notes.
+    """
+    system = build_messages(facts)[0]["content"]
+    payload = {
+        "as_of": facts["as_of"],
+        "job": {
+            "title": facts["job"]["title"],
+            "level": facts["job"]["level"],
+            "min_years": facts["job"]["min_years"],
+        },
+        "candidate": facts["candidate"],
+        "counts": facts["counts"],
+        "coverage": {
+            "covered": facts["coverage"]["covered"],
+            "total": facts["coverage"]["total"],
+            "ratio": facts["coverage"]["ratio"],
+            "uncovered": facts["coverage"]["uncovered"],
+        },
+        "targets": facts["targets"],
+        "problems": facts["problems"],
+    }
+    user = (
+        "这是 agent 取证模式。初始上下文只提供程序硬事实、追问目标与问题码，"
+        "不提供经历原文、岗位要求明细和覆盖明细。\n"
+        "你必须自己选择只读工具取证：写 anchor 前必须调用 evidence_detail 读取对应 "
+        "evidence_id 的原文并逐字引用；写岗位缺口说明前必须调用 gap_detail 或 "
+        "job_detail 读取要求原文。工具参数见工具清单的 args_schema，不得臆造未读取的原文。\n"
+        "gap_notes 中必须逐字包含 problems 里每个阻断项的 token（如“个人贡献边界不清”"
+        "“经历描述过薄”），不要用同义词替换，否则 G2-2 会失败。\n"
+        "至少成功读取两个不同工具后才能提交终稿；每一步只输出一个 JSON 决策对象，"
+        "不得把多个 tool 决策拼在一条消息里；要读多个对象就分多步，"
+        "且不要重复读取已成功读取的同一对象。\n"
+        + json.dumps(payload, ensure_ascii=False, indent=2)
+    )
+    return [{"role": "system", "content": system}, {"role": "user", "content": user}]
+
+
 class HttpTransport:
     """One-shot chat-completions client with explicit failure modes."""
 
@@ -188,6 +232,69 @@ def probe_model(config: ModelConfig | None = None) -> dict[str, Any]:
     return {"status": "ok", "requests": transport.requests, "reply_keys": sorted(raw)}
 
 
+def _parse_decision_text(text: str) -> dict[str, Any]:
+    """Parse one JSON object, tolerating an explanation or duplicate fence.
+
+    A real model may append a short explanation after the decision object, or
+    repeat the same decision in a ```json fence.  Accept those, but reject two
+    different JSON objects so a decision is never silently truncated.
+    """
+    try:
+        parsed = json.loads(text)
+    except json.JSONDecodeError as first:
+        decoder = json.JSONDecoder()
+        try:
+            parsed, end = decoder.raw_decode(text)
+        except json.JSONDecodeError:
+            raise ModelOutputError(f"model content is not JSON: {first}") from first
+        trailing = text[end:].strip()
+        if trailing:
+            body = trailing
+            if body.startswith("```"):
+                body = body[3:].lstrip()
+                if body.startswith("json"):
+                    body = body[4:].lstrip()
+                if body.endswith("```"):
+                    body = body[:-3].rstrip()
+            if body.startswith("{"):
+                try:
+                    second = json.loads(body)
+                except json.JSONDecodeError as exc:
+                    raise ModelOutputError(
+                        "model content has trailing invalid JSON"
+                    ) from exc
+                if second != parsed:
+                    raise ModelOutputError(
+                        "model content has multiple different JSON objects"
+                    ) from first
+            for extra in _iter_json_objects(body):
+                if extra != parsed:
+                    raise ModelOutputError(
+                        "model content has multiple different JSON objects"
+                    ) from first
+    if not isinstance(parsed, dict):
+        raise ModelOutputError("model content must be a JSON object")
+    return parsed
+
+
+def _iter_json_objects(text: str):
+    """Yield every decodable JSON object in text, ignoring prose between them."""
+    decoder = json.JSONDecoder()
+    index = 0
+    while index < len(text):
+        start = text.find("{", index)
+        if start < 0:
+            return
+        try:
+            value, end = decoder.raw_decode(text[start:])
+        except json.JSONDecodeError:
+            index = start + 1
+            continue
+        if isinstance(value, dict):
+            yield value
+        index = start + max(end, 1)
+
+
 def parse_envelope(envelope: Any) -> dict[str, Any]:
     if not isinstance(envelope, dict):
         raise ModelOutputError("envelope must be an object")
@@ -200,16 +307,12 @@ def parse_envelope(envelope: Any) -> dict[str, Any]:
         raise ModelOutputError("message content must be a non-empty string")
     text = content.strip()
     if text.startswith("```"):
-        text = text.strip("`")
+        text = text[3:].lstrip()
         if text.startswith("json"):
-            text = text[4:]
-    try:
-        parsed = json.loads(text)
-    except json.JSONDecodeError as exc:
-        raise ModelOutputError(f"model content is not JSON: {exc}") from exc
-    if not isinstance(parsed, dict):
-        raise ModelOutputError("model content must be a JSON object")
-    return parsed
+            text = text[4:].lstrip()
+        if text.endswith("```"):
+            text = text[:-3].rstrip()
+    return _parse_decision_text(text)
 
 
 def parse_output(payload: Any) -> dict[str, Any]:
