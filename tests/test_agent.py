@@ -90,7 +90,7 @@ def test_final_gate_rejection_retries_with_feedback():
 
     output, trace = plan_steps(facts, _refs(case), decide)
     assert output == good
-    assert [item["step"] for item in trace] == [1, 2, 3]
+    assert [item["step"] for item in trace] == [1, 2, 4]
     assert trace[-1]["action"] == "final"
     assert "G6-2" in seen_feedback[3]
     assert seen_feedback[0] == ""
